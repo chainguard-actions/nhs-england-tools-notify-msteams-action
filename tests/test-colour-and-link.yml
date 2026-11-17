@@ -1,0 +1,55 @@
+name: Test colour and link button
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Start local webhook receiver
+        run: |
+          rm -f /tmp/webhook-body.json /tmp/webhook-body.json.*
+          nohup node "$GITHUB_WORKSPACE/tests/fixtures/webhook-server.js" 8766 /tmp/webhook-body.json > /tmp/webhook.log 2>&1 &
+          for i in $(seq 1 40); do
+            [ -f /tmp/webhook-body.json.ready ] && break
+            sleep 0.5
+          done
+          if [ ! -f /tmp/webhook-body.json.ready ]; then
+            echo "FAIL: webhook receiver did not start"
+            cat /tmp/webhook.log || true
+            exit 1
+          fi
+      - id: action
+        uses: .
+        env:
+          NO_PROXY: 127.0.0.1,localhost
+          no_proxy: 127.0.0.1,localhost
+        with:
+          github-token: ${{ github.token }}
+          teams-webhook-url: http://127.0.0.1:8766/hook
+          message-title: Deploy succeeded
+          message-text: All good
+          message-colour: GOOD
+          link: https://example.com/run/42
+          link-title: Open run
+      - name: Assert colour and link
+        run: |
+          if [ ! -f /tmp/webhook-body.json ]; then
+            echo "FAIL: webhook was not called"
+            exit 1
+          fi
+          cat /tmp/webhook-body.json; echo
+          node -e '
+            const fs = require("fs");
+            const card = JSON.parse(fs.readFileSync("/tmp/webhook-body.json", "utf8"));
+            const fail = m => { console.log("FAIL: " + m); process.exit(1); };
+            const c = card.attachments[0].content;
+            if (c.body[0].color !== "good") fail("expected colour good, got " + c.body[0].color);
+            if (c.body[0].text !== "Deploy succeeded") fail("title mismatch");
+            if (c.actions.length !== 1) fail("expected one action, got " + c.actions.length);
+            const a = c.actions[0];
+            if (a.type !== "Action.OpenUrl") fail("action type " + a.type);
+            if (a.title !== "Open run") fail("link title " + a.title);
+            if (a.url !== "https://example.com/run/42") fail("link url " + a.url);
+            console.log("PASS");
+          '

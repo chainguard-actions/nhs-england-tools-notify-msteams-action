@@ -1,0 +1,64 @@
+name: Test extra facts and HTML escaping
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Start local webhook receiver
+        run: |
+          rm -f /tmp/webhook-body.json /tmp/webhook-body.json.*
+          nohup node "$GITHUB_WORKSPACE/tests/fixtures/webhook-server.js" 8767 /tmp/webhook-body.json > /tmp/webhook.log 2>&1 &
+          for i in $(seq 1 40); do
+            [ -f /tmp/webhook-body.json.ready ] && break
+            sleep 0.5
+          done
+          if [ ! -f /tmp/webhook-body.json.ready ]; then
+            echo "FAIL: webhook receiver did not start"
+            cat /tmp/webhook.log || true
+            exit 1
+          fi
+      - id: action
+        uses: .
+        env:
+          NO_PROXY: 127.0.0.1,localhost
+          no_proxy: 127.0.0.1,localhost
+        with:
+          github-token: ${{ github.token }}
+          teams-webhook-url: http://127.0.0.1:8767/hook
+          message-title: Build <main> & co
+          message-text: Text with <b>tags</b>
+          message-colour: notacolour
+          facts: |
+            Environment: production
+            Version: 1.2.3
+            no separator line
+            : missing title
+            Empty:
+            URL: https://example.com:8080/x
+      - name: Assert facts and escaping
+        run: |
+          if [ ! -f /tmp/webhook-body.json ]; then
+            echo "FAIL: webhook was not called"
+            exit 1
+          fi
+          cat /tmp/webhook-body.json; echo
+          node -e '
+            const fs = require("fs");
+            const card = JSON.parse(fs.readFileSync("/tmp/webhook-body.json", "utf8"));
+            const fail = m => { console.log("FAIL: " + m); process.exit(1); };
+            const c = card.attachments[0].content;
+            if (c.body[0].text !== "Build &lt;main&gt; &amp; co") fail("title not escaped: " + c.body[0].text);
+            if (c.body[0].color !== "default") fail("unknown colour should map to default, got " + c.body[0].color);
+            if (c.body[2].text !== "Text with &lt;b&gt;tags&lt;/b&gt;") fail("text not escaped: " + c.body[2].text);
+            const facts = c.body[3].facts;
+            const extra = facts.slice(3);
+            const expected = [
+              {title: "Environment", value: "production"},
+              {title: "Version", value: "1.2.3"},
+              {title: "URL", value: "https://example.com:8080/x"}
+            ];
+            if (JSON.stringify(extra) !== JSON.stringify(expected)) fail("extra facts mismatch: " + JSON.stringify(extra));
+            console.log("PASS");
+          '
