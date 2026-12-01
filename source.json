@@ -4,8 +4,13 @@
   "version": "v1.0.7",
   "commit_sha": "3d354c122e09513108d34d93c729874da45d26a2",
   "url": "https://github.com/nhs-england-tools/notify-msteams-action",
-  "policy_sha": "d636be7e43ef829af6e853da6b3c7566db9f72fe",
+  "policy_sha": "374911c4be584df24e6da57af2d990570ef0f859",
   "test_policy_sha": "843adf9e4b8f85d0c08b27b9d0b09dd094b54702",
   "test_agent_version": "2",
-  "harden_agent_version": "2"
+  "harden_agent_version": "2",
+  "dist_artifact": {
+    "gcs_uri": "gs://patch-actions-node-artifacts/dist-artifacts/nhs-england-tools/notify-msteams-action/v1.0.7/sha256-1ae80ddfce981e4bf971c29f20992a37d28bd9d60b9af59d5eba5366f7590bfc.tar.gz",
+    "sha256": "1ae80ddfce981e4bf971c29f20992a37d28bd9d60b9af59d5eba5366f7590bfc",
+    "size_bytes": 893533
+  }
 }

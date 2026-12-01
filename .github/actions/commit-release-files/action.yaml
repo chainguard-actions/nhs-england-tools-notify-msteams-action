@@ -13,18 +13,15 @@ runs:
   steps:
     - name: 'Mask GitHub token'
       shell: bash
-      env:
-        INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
-      run: echo "::add-mask::$INPUT_GITHUB_TOKEN"
+      run: echo "::add-mask::${{ inputs.github_token }}"
     - name: 'Commit dist file'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github_token }}
-        INPUT_COMMIT_MESSAGE: ${{ inputs.commit_message }}
       run: |
         branch_name=${GITHUB_REF_NAME}
         repo_name_w_owner="${GITHUB_REPOSITORY}"
-        commit_message="${INPUT_COMMIT_MESSAGE}"
+        commit_message="${{ inputs.commit_message }}"
 
         git add -f dist/ || true
         git add CHANGELOG.md || true
